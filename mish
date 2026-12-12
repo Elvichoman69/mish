@@ -25,6 +25,21 @@ print_fact ()
 	# break
 	
 }
+get_tracks ()
+{
+	current_track=$(echo '{ "command": [ "get_property" , "playlist-pos-1"] }' | socat - /tmp/mpvsocket | cut -d ":" -f 2 | cut -d "," -f 1)
+	total_tracks=$(echo '{ "command": [ "get_property" , "playlist-count"] }' | socat - /tmp/mpvsocket | cut -d ":" -f 2 | cut -d "," -f 1)
+	track=""$current_track""/""$total_tracks"" 
+}
+get_time ()
+{
+	time_left_raw=$(echo '{ "command": [ "get_property" , "time-remaining"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1| cut -c 9-100 | cut -d "." -f 1)
+	# echo $time_left_raw
+	time_left_calc=$(echo "obase=60; $(($time_left_raw*10)) / 6" | bc )
+	mins_left=$(echo $time_left_calc | cut -w -f 1)
+	secs_left=$(echo $time_left_calc | cut -w -f 2)
+	time_left="$mins_left:$secs_left"
+}
 playlist_manage ()
 {
 	case $arg in
@@ -38,7 +53,8 @@ playlist_manage ()
 		remove)
 			rm_playlist ;;
 		*)
-			error="\033[31m[!!]\033[0m invalid option";;
+			error="\033[31m[!!]\033[0m invalid option"
+			main;;
 	esac
 main
 }
@@ -54,7 +70,14 @@ add_to_playlist ()
  }
 get_playing ()
 {
-	playing=$(echo '{"command": ["get_property", "media-title"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1 | cut -d ":" -f 2)
+	playing=$(echo '{"command": ["get_property", "media-title"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1 | cut -d ":" -f 2-10)
+	pause_stat_raw=$(echo '{"command": ["get_property", "pause"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1 | cut -d ":" -f2)
+	if [ "$pause_stat_raw" = "true" ]
+		then
+			pause_stat="(paused)"
+		else
+			pause_stat=""
+	fi
 }
 rm_playlist ()
 {
@@ -81,6 +104,7 @@ play ()
 			mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" && main &
 		esac &
 	is_paused=0
+	sleep 1s
 	refresh
 	# main
 }
@@ -100,11 +124,52 @@ play_in_background ()
 play_pause ()
 {
 	echo '{"command": ["cycle", "pause" ] }' | socat - /tmp/mpvsocket
+	# main
 }
 next ()
 {
 	echo '{"command": ["playlist-next"] }' | socat - /tmp/mpvsocket
-	main 
+	sleep 1s
+	# main 
+}
+previous ()
+{
+	echo '{"command": ["playlist-prev"] }' | socat - /tmp/mpvsocket
+	sleep 1s
+	# main 	
+}
+player_interface ()
+{
+	get_time
+	get_playing
+	get_tracks
+	interface="\033[31m[mish]\033[0m \n music in the shell \n playing:$playing [$track] $pause_stat\n"
+	refresh
+	read command
+	while [ -n $command ]
+		do
+			case $command in
+				back)
+				interface_enabled=0
+				main;;
+				p)
+				play_pause
+				# sleep 1s
+				player_interface;;
+				prev)
+				previous
+				# sleep 1s
+				player_interface;;
+				next)
+				next
+				# sleep 1s
+				player_interface;;
+				*)
+				printf "\033[31m[!!]\033[0m invalid command"
+				sleep 1s
+				player_interface ;;
+			esac
+	  done			
 }
 refresh ()
 {
@@ -115,12 +180,12 @@ refresh ()
 # before using it
 init ()
 {
-printf "\033[34m           _     _     
- _ __ ___ (_)___| |__  
-| '_   _ \| / __| '_ \ 
-| | | | | | \__ \ | | |
-|_| |_| |_|_|___/_| |_|
-                        \033[0m\n"
+printf "\033[34m __          _     _    __ 
+| _| __ ___ (_)___| |__|_ |
+| | '_   _ \| / __| '_ \| |
+| | | | | | | \__ \ | | | |
+| |_| |_| |_|_|___/_| |_| |
+|__|                   |__|\033[0m\n"
 printf "music in the shell \n"
 . /$HOME/.mishrc
 # music_dir=$HOME/Music
@@ -142,7 +207,8 @@ main
 main ()
 {
 get_playing
-interface="$error currently playing:$playing\n $(pwd)\n$(ls)\n "
+get_tracks
+interface="$error currently playing:$playing [$track] $pause_stat\n $(pwd)\n$(ls)\n "
 refresh
 error=""
 read -p "$prompt" command arg arg2 arg3
@@ -155,14 +221,12 @@ while [ -n "$command" ]
 			:q)
 			pkill mpv
 			exit;;
-			:p)
-			play
-			main;;
 			:P)
-			play_pause;;
+			play_pause
+			main;;
 			:f)
 			print_fact $arg ;;
-			:pb)
+			:p)
 			play_in_background
 			sleep 1s
 			main;;
@@ -171,9 +235,23 @@ while [ -n "$command" ]
 			message=""
 			main;;
 			:n)
-			next;;
+			next
+			main;;
+			:pr)
+			previous
+			main;;
 			:pl)
 			playlist_manage;;
+			:t)
+			get_time
+			echo "time left: $time_left"
+			sleep 1s
+			main;;
+			:i)
+			player_interface;;
+			:h)
+			less $HOME/.local/share/mish/docs &&
+			main;;
 			*)
 			error="\033[31m[!!]\033[0m invalid command\n"
 			main;;

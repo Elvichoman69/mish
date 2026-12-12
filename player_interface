@@ -1,0 +1,13 @@
+#!/bin/sh
+get_info ()
+{
+title=$(echo '{ "command": [ "get_property" , "media-title"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1| cut -c 9-100)
+# echo $title
+time_left_raw=$(echo '{ "command": [ "get_property" , "time-remaining"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1| cut -c 9-100 | cut -d "." -f 1)
+# echo $time_left_raw
+time_left_calc=$(echo "obase=60; $(($time_left_raw*10)) / 6" | bc )
+mins_left=$(echo $time_left_calc | cut -w -f 1)
+secs_left=$(echo $time_left_calc | cut -w -f 2)
+time_left="$mins_left:$secs_left"
+}
+# echo $time_left
