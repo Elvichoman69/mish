@@ -1,0 +1,183 @@
+#!/bin/sh
+# mish: music in the shell
+# jej
+get_random ()
+{
+	random=$(($RANDOM%($max-$min+1)+$min))
+	# echo $random
+}
+print_fact ()
+{
+	min=0
+	max=2
+	get_random
+	# if [ -n $arg ]
+		# then
+			# f=$arg
+		# else
+			# f=$random
+	# fi
+	f=$random
+		. $fact_dir
+	echo ${facts[$f]}
+	sleep 3s
+	main
+	# break
+	
+}
+playlist_manage ()
+{
+	case $arg in
+		add)
+			add_to_playlist;;
+		create)
+			create_playlist $arg2;;
+		list)
+			ls $playlist_dir
+			sleep 3s;;
+		remove)
+			rm_playlist ;;
+		*)
+			error="\033[31m[!!]\033[0m invalid option";;
+	esac
+main
+}
+	create_playlist ()
+{
+	touch "$playlist_dir/$arg2".m3u"" 
+}
+add_to_playlist ()
+{
+	echo "$(realpath "$(ls | grep -i $arg2)")" >> ""$playlist_dir/$arg3".m3u"
+	echo "$(ls | grep -i $arg2) added to "$playlist_dir/$arg3".m3u"
+	sleep 1s
+ }
+get_playing ()
+{
+	playing=$(echo '{"command": ["get_property", "media-title"] }' | socat - /tmp/mpvsocket | cut -d "," -f 1 | cut -d ":" -f 2)
+}
+rm_playlist ()
+{
+	rm ""$playlist_dir/$arg2".m3u"
+}
+move_dirs ()
+{
+if [ "$arg" = ".." ]
+	then
+		cd ..
+	else
+		move=$(ls | grep -i $arg)
+		cd "$move"
+fi
+	current_dir=$(pwd)
+}
+play ()
+{
+	case $arg in 
+		pl)
+			mpv --no-video --input-ipc-server=/tmp/mpvsocket ""$playlist_dir/$arg2".m3u" && main &;;
+		*)
+			song=$(ls | grep -i $arg)
+			mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" && main &
+		esac &
+	is_paused=0
+	refresh
+	# main
+}
+play_in_background ()
+{
+	case $arg in
+		pl)
+			mpv --no-video --input-ipc-server=/tmp/mpvsocket ""$playlist_dir/$arg2".m3u" &> /dev/null && main &;;
+		*)
+			song=$(ls | grep -i $arg)
+			mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" &> /dev/null && main &
+		esac
+	is_paused=0
+	refresh
+	# main
+}
+play_pause ()
+{
+	echo '{"command": ["cycle", "pause" ] }' | socat - /tmp/mpvsocket
+}
+next ()
+{
+	echo '{"command": ["playlist-next"] }' | socat - /tmp/mpvsocket
+	main 
+}
+refresh ()
+{
+	clear
+	printf "$interface"
+}
+# mish initialization, works to set everything up
+# before using it
+init ()
+{
+printf "\033[34m           _     _     
+ _ __ ___ (_)___| |__  
+| '_   _ \| / __| '_ \ 
+| | | | | | \__ \ | | |
+|_| |_| |_|_|___/_| |_|
+                        \033[0m\n"
+printf "music in the shell \n"
+. /$HOME/.mishrc
+# music_dir=$HOME/Music
+echo "using music directory $music_dir"
+# playlist_dir=$HOME/.var/mish/playlists
+if [ ! -e "$playlist_dir" ]
+	then
+	echo "creating playlist directory at $playlist_dir.."
+	mkdir -p $playlist_dir
+else
+echo "using $playlist_dir for playlists.."
+fi
+current_dir=$music_dir
+cd $music_dir
+print_fact
+main
+}
+# bind -x '"^P": play_pause'
+main ()
+{
+get_playing
+interface="$error currently playing:$playing\n $(pwd)\n$(ls)\n "
+refresh
+error=""
+read -p "$prompt" command arg arg2 arg3
+while [ -n "$command" ]
+	do
+		case "$command" in
+			/)
+			move_dirs $arg
+			main;;
+			:q)
+			pkill mpv
+			exit;;
+			:p)
+			play
+			main;;
+			:P)
+			play_pause;;
+			:f)
+			print_fact $arg ;;
+			:pb)
+			play_in_background
+			sleep 1s
+			main;;
+			:s)
+			echo '{"command": ["stop"] }' | socat - /tmp/mpvsocket
+			message=""
+			main;;
+			:n)
+			next;;
+			:pl)
+			playlist_manage;;
+			*)
+			error="\033[31m[!!]\033[0m invalid command\n"
+			main;;
+		esac
+	done
+}
+init

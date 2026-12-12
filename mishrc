@@ -1,0 +1,5 @@
+#!/bin/sh
+music_dir=$HOME/Music
+playlist_dir=$HOME/.local/share/mish/playlists/
+fact_dir=$HOME/.local/share/mish/facts
+prompt="->"
