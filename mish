@@ -98,11 +98,24 @@ play ()
 {
 	case $arg in 
 		pl)
-			mpv --no-video --input-ipc-server=/tmp/mpvsocket ""$playlist_dir/$arg2".m3u" && main &;;
+			if [ "$mpv_started" = 1 ]
+				then
+				echo '{"command": ["loadfile", "$playlist_dir/$arg2.m3u"] }' | socat - /tmp/mpvsocket	
+				else
+			mpv --no-video --input-ipc-server=/tmp/mpvsocket ""$playlist_dir/$arg2".m3u" &
+			fi
+			main ;;			
 		*)
 			song=$(ls | grep -i $arg)
-			mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" && main &
-		esac &
+			if [ "$mpv_started" = 1 ]
+				then
+				songpath=$(realpath $song)
+				echo '{"command": ["loadfile", "$songpath"] }' | socat - /tmp/mpvsocket	
+				else
+			mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" & 
+			fi
+			;; 
+		esac 
 	is_paused=0
 	sleep 1s
 	refresh
@@ -112,14 +125,17 @@ play_in_background ()
 {
 	case $arg in
 		pl)
-			mpv --no-video --input-ipc-server=/tmp/mpvsocket ""$playlist_dir/$arg2".m3u" &> /dev/null && main &;;
+					echo '{"command": ["quit"] }' | socat - /tmp/mpvsocket 
+					mpv --no-video --input-ipc-server=/tmp/mpvsocket ""$playlist_dir/$arg2".m3u" &> /dev/null & ;;			
 		*)
 			song=$(ls | grep -i $arg)
-			mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" &> /dev/null && main &
+					echo '{"command": ["quit"] }' | socat - /tmp/mpvsocket 
+					mpv --no-video --input-ipc-server=/tmp/mpvsocket "$song" &> /dev/null & ;;
 		esac
 	is_paused=0
-	refresh
-	# main
+	refresh 
+	sleep 0.5s
+	main
 }
 play_pause ()
 {
@@ -151,6 +167,7 @@ player_interface ()
 			case $command in
 				back)
 				interface_enabled=0
+				return 0
 				main;;
 				p)
 				play_pause
@@ -201,6 +218,7 @@ fi
 current_dir=$music_dir
 cd $music_dir
 print_fact
+mpv --no-video --input-ipc-server=/tmp/mpvsocket $playlist_dir/empty.m3u 1> /dev/null &
 main
 }
 # bind -x '"^P": play_pause'
