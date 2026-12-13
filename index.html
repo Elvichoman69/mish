@@ -25,23 +25,29 @@
 <p>	you don't need to enter the full name, as mish automatically choses it using grep.
 	To move backwards, you type <i>"/ .."</i> which translates it directly to <i>"cd .."</i>.
 	pretty easy aint it? </p>
-<h4>[1.2 playing files] </h4>
+<h4>[1.3 playing files] </h4>
 <p>to play a song you use the ":p" command </p>
 <p>usage: ":p [song name]"</p>
 <p>to play a playlist, you have to append the <i>pl</i> option to :p, and the playlist name.</p>
-<h4>[1.3 Playback controls]</h4>
+<h4>[1.4 Playback controls]</h4>
 <p>When playing in the background, mish gives you a small set of playback controls: </p>
 <p>:P play/pause toggle <br>
 		:n next track<br>
     :pr previous track <br>
 		:s stop playback </p>
-<h4>[1.4 Playlist management]</h4>
+<h4>[1.5 Playlist management]</h4>
 <p>mish implements a playlist management utility invoked by :pl, it in itself has four options: </p>
 <p> :pl add [song, playlist]: add a song to a playlist <br>
 		:pl create [playlist]: create a playlist<br>
 		:pl list: list playlists<br>
 		:pl remove [playlist]: delete a playlist</p>
 <p> playlists are stored in .local/share/mish/playlists in the users home directory</p>
+<h4>[1.6 player interface]</h4>
+<p>with :i you can access a simple player interface which implements its own syntax</p>
+<p>back: return to normal interface<br>
+p: play pause toggle<br>
+next: next song in playlist<br>
+prev: previous file in playlist</p>
 <h3>[2.configuration]</h3>
 <p>mish is configured in the .mishrc file, within it you set some basic settings.</p>
 <h4>[2.1 default directories]</h4>
