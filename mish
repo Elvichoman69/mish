@@ -40,6 +40,31 @@ get_time ()
 	secs_left=$(echo $time_left_calc | cut -w -f 2)
 	time_left="$mins_left:$secs_left"
 }
+# maybe the most superflous part of this glorified file manager
+volume_controls ()
+{
+	# use pipewire because use case
+	case $arg in
+		+)
+		if [ -n "$arg2" ]
+			then
+				wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ $arg2%+
+			else
+				wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+				fi;;
+		-)
+		if [ -n "$arg2" ]
+			then
+				wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ $arg2%-
+			else
+				wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%-
+				fi ;;
+		set)
+			wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ $arg2%;;
+		mute)
+			wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle;;
+	esac					
+}
 playlist_manage ()
 {
 	case $arg in
@@ -98,11 +123,13 @@ help_commands ()
 	:i enter player interface
 	:h show comand list
 	:man open manual
+	:v [+(n)/-(n)/set(n)/mute] volume controls
 	--Player interface commands
 	p: play pause
 	prev: previous song
 	next: next song
-	back: return to main interface"
+	back: return to main interface
+	volume: volume controls"
 	read command
 	case $command in
 		*)
@@ -185,30 +212,40 @@ play_in_background ()
 }
 play_pause ()
 {
-	echo '{"command": ["cycle", "pause" ] }' | socat - /tmp/mpvsocket
+	echo '{"command": ["cycle", "pause" ] }' | socat - /tmp/mpvsocket &> /dev/null
 	# main
 }
 next ()
 {
-	echo '{"command": ["playlist-next"] }' | socat - /tmp/mpvsocket
+	echo '{"command": ["playlist-next"] }' | socat - /tmp/mpvsocket &> /dev/null 
 	sleep 1s
 	# main 
 }
 previous ()
 {
-	echo '{"command": ["playlist-prev"] }' | socat - /tmp/mpvsocket
+	echo '{"command": ["playlist-prev"] }' | socat - /tmp/mpvsocket &> /dev/null
 	sleep 1s
 	# main 	
+}
+get_volume ()
+{
+	volume=$(wpctl get-volume @DEFAULT_AUDIO_SINK@| cut -wf 2) 
 }
 player_interface ()
 {
 	get_time
 	get_playing
 	get_tracks
-	interface="$error \033[34m[mish]\033[0m - music in the shell\n \033[32mplaying:\033[0m$playing [$track] $pause_stat\n"
+	get_volume
+	interface="$error \033[34m[mish]\033[0m - music in the shell\n \033[32mplaying:\033[0m$playing [$track] ($volume) $time_left $pause_stat\n"
 	refresh
-	error=""
-	read command
+	if [ -n "$error" ]
+		then
+			error=""
+			sleep 3s
+			player_interface
+	fi
+	read command arg arg2
 	while [ -n $command ]
 		do
 			case $command in
@@ -227,8 +264,13 @@ player_interface ()
 				player_interface;;
 				next)
 				next
-				# sleep 1s
 				player_interface;;
+				quit)
+				quit;;
+				volume)
+				volume_controls
+				player_interface;;
+				# sleep 1s
 				*)
 				error="\033[31m[!!]\033[0m invalid command\n"
 				# sleep 1s
@@ -240,6 +282,25 @@ refresh ()
 {
 	clear
 	printf "$interface"
+}
+quit ()
+{
+	case $arg in
+		pb)
+		exit;;
+		*)
+		pkill mpv
+		clear
+		printf "\033[34m __          _     _    __ 
+| _| __ ___ (_)___| |__|_ |
+| | '_   _ \| / __| '_ \| |
+| | | | | | | \__ \ | | | |
+| |_| |_| |_|_|___/_| |_| |
+|__|                   |__|\033[0m\n"
+		printf "see you soon"
+		sleep 1s
+		exit;;
+	esac
 }
 # mish initialization, works to set everything up
 # before using it
@@ -274,7 +335,8 @@ main ()
 {
 get_playing
 get_tracks
-interface="\033[34m[mish]\033[0m - music in the shell\n $error \033[32mcurrently playing:\033[0m$playing [$track] $pause_stat\n $(pwd)\n$(ls)\n "
+get_volume
+interface="\033[34m[mish]\033[0m - music in the shell\n $error \033[32mcurrently playing:\033[0m$playing [$track] ($volume) $pause_stat\n $(pwd)\n$(ls -xc)\n "
 refresh
 error=""
 read -p "$prompt" command arg arg2 arg3
@@ -285,8 +347,7 @@ while [ -n "$command" ]
 			move_dirs $arg
 			main;;
 			:q)
-			pkill mpv
-			exit;;
+			quit;;
 			:P)
 			play_pause
 			main;;
@@ -320,6 +381,9 @@ while [ -n "$command" ]
 			main;;
 			:man)
 			less $HOME/.local/share/mish/docs &&
+			main;;
+			:v)
+			volume_controls
 			main;;
 			*)
 			error="\033[31m[!!]\033[0m invalid command\n"
